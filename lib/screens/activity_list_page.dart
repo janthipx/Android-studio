@@ -1,85 +1,52 @@
+
 import 'package:flutter/material.dart';
+
+import '../state/activity_store.dart';
 import 'activity_detail_page.dart';
 import 'activity_form_page.dart';
 
-class ActivityListPage extends StatefulWidget {
+class ActivityListPage extends StatelessWidget {
   const ActivityListPage({super.key});
 
-  @override
-  State<ActivityListPage> createState() => _ActivityListPageState();
-}
-
-class _ActivityListPageState extends State<ActivityListPage> {
-  final List<Map<String, String>> activities = [
-    {
-      'title': 'ไปเที่ยวทะเล ภูเขา รอบโลกแบบคนเหงา',
-      'date': '31 ต.ค. 2026',
-      'detail': 'ไปเที่ยวทะเล ภูเขา รอบโลกแบบคนเหงา',
-    },
-    {
-      'title': 'กินข้าวเช้ากับโจ๊กกุ้งแบบพิเศษ',
-      'date': '30 ต.ค. 2026',
-      'detail': 'กินข้าวเช้ากับโจ๊กกุ้งแบบพิเศษ',
-    },
-    {
-      'title': 'นอนหลับพักผ่อน นอนอืด นอนอ้วน ปิ้วๆๆๆๆๆๆ',
-      'date': '29 ต.ค. 2026',
-      'detail': 'นอนหลับ 8 ชั่วโมง',
-    },
-    {
-      'title': 'ตากผ้า',
-      'date': '28 ต.ค. 2026',
-      'detail': 'ตากผ้า',
-    },
-    {
-      'title': 'ซักผ้า',
-      'date': '27 ต.ค. 2026',
-      'detail': 'ซักผ้า',
-    },
-    {
-      'title': 'เล่นเกมส์',
-      'date': '26 ต.ค. 2026',
-      'detail': 'เล่นเกมส์ 1 ชั่วโมง',
-    },
-    {
-      'title': 'ดูหนัง',
-      'date': '25 ต.ค. 2026',
-      'detail': 'ดูหนัง 1 ชั่วโมง',
-    },
-    {
-      'title': 'เดินเล่นชมธรรมชาติในสวนสาธารณะแบบคนกรุงเทพNative',
-      'date': '24 ต.ค. 2026',
-      'detail': 'เดินในสวน',
-    },
-    {
-      'title': 'อ่านหนังสือ',
-      'date': '23 ต.ค. 2026',
-      'detail': 'อ่าน 20 นาที',
-    },
-    {
-      'title': 'ออกกำลัง',
-      'date': '22 ต.ค. 2026',
-      'detail': 'ยืดกล้ามเนื้อ',
-    },
-  ];
-
-  Future<void> _openAddActivityForm() async {
-    final result = await Navigator.push<Map<String, String>>(
+  Future<void> _openForm(
+    BuildContext context, {
+    Activity? activity,
+  }) async {
+    await Navigator.push(
       context,
-      MaterialPageRoute<Map<String, String>>(
-        builder: (context) => const ActivityFormPage(),
+      MaterialPageRoute(
+        builder: (context) => ActivityFormPage(
+          activity: activity,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _deleteActivity(
+    BuildContext context,
+    Activity activity,
+  ) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('ยืนยันการลบ'),
+        content: Text('ต้องการลบ "${activity.title}" หรือไม่?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('ยกเลิก'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('ลบ'),
+          ),
+        ],
       ),
     );
 
-    // ถ้ากด Back ก่อนบันทึก result จะเป็น null
-    if (result == null) {
-      return;
+    if (confirm == true) {
+      activityStore.removeById(activity.id);
     }
-
-    // เพิ่มกิจกรรมใหม่เมื่อได้รับข้อมูลกลับจากฟอร์มเท่านั้น
-    setState(() {
-      activities.insert(0, result);
-    });
   }
 
   @override
@@ -88,35 +55,74 @@ class _ActivityListPageState extends State<ActivityListPage> {
       appBar: AppBar(
         title: const Text('กิจกรรม'),
       ),
-      body: activities.isEmpty
-          ? const Center(
-              child: Text('ยังไม่มีกิจกรรม'),
-            )
-          : ListView.builder(
-              itemCount: activities.length,
-              itemBuilder: (context, index) {
-                final activity = activities[index];
 
-                return ListTile(
-                  title: Text(activity['title']!),
-                  subtitle: Text(activity['date']!),
-                  onTap: () {
-                    Navigator.push<void>(
-                      context,
-                      MaterialPageRoute<void>(
-                        builder: (context) => ActivityDetailPage(
-                          activity: activity,
-                        ),
+      body: ListenableBuilder(
+        listenable: activityStore,
+        builder: (context, child) {
+          final activities = activityStore.activities;
+
+          if (activities.isEmpty) {
+            return const Center(
+              child: Text('ยังไม่มีกิจกรรม'),
+            );
+          }
+
+          return ListView.builder(
+            itemCount: activities.length,
+            itemBuilder: (context, index) {
+              final activity = activities[index];
+
+              return ListTile(
+                title: Text(activity.title),
+                subtitle: Text(activity.date),
+
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => ActivityDetailPage(
+                        activity: {
+                          'title': activity.title,
+                          'date': activity.date,
+                          'detail': activity.detail,
+                          'category': activity.category,
+                        },
                       ),
-                    );
+                    ),
+                  );
+                },
+
+                trailing: PopupMenuButton<String>(
+                  onSelected: (value) {
+                    if (value == 'edit') {
+                      _openForm(
+                        context,
+                        activity: activity,
+                      );
+                    } else if (value == 'delete') {
+                      _deleteActivity(context, activity);
+                    }
                   },
-                );
-              },
-            ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _openAddActivityForm,
-        icon: const Icon(Icons.add),
-        label: const Text('เพิ่มกิจกรรม'),
+                  itemBuilder: (context) => const [
+                    PopupMenuItem(
+                      value: 'edit',
+                      child: Text('แก้ไข'),
+                    ),
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: Text('ลบ'),
+                    ),
+                  ],
+                ),
+              );
+            },
+          );
+        },
+      ),
+
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => _openForm(context),
+        child: const Icon(Icons.add),
       ),
     );
   }

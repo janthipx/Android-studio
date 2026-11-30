@@ -1,10 +1,19 @@
+
 import 'package:flutter/material.dart';
 
+import '../state/activity_store.dart';
+
 class ActivityFormPage extends StatefulWidget {
-  const ActivityFormPage({super.key});
+  final Activity? activity;
+
+  const ActivityFormPage({
+    super.key,
+    this.activity,
+  });
 
   @override
-  State<ActivityFormPage> createState() => _ActivityFormPageState();
+  State<ActivityFormPage> createState() =>
+      _ActivityFormPageState();
 }
 
 class _ActivityFormPageState extends State<ActivityFormPage> {
@@ -15,6 +24,11 @@ class _ActivityFormPageState extends State<ActivityFormPage> {
 
   String? _selectedCategory;
 
+  bool _isLoading = false;
+  bool _simulateFailure = false;
+
+  String _resultMessage = '';
+
   final List<String> _categories = const [
     'ออกกำลังกาย',
     'การเรียน',
@@ -23,6 +37,19 @@ class _ActivityFormPageState extends State<ActivityFormPage> {
     'อื่น ๆ',
   ];
 
+  bool get _isEditing => widget.activity != null;
+
+  @override
+  void initState() {
+    super.initState();
+
+    if (_isEditing) {
+      _titleController.text = widget.activity!.title;
+      _noteController.text = widget.activity!.detail;
+      _selectedCategory = widget.activity!.category;
+    }
+  }
+
   @override
   void dispose() {
     _titleController.dispose();
@@ -30,30 +57,77 @@ class _ActivityFormPageState extends State<ActivityFormPage> {
     super.dispose();
   }
 
-  void _saveDraft() {
-    // ถ้าข้อมูลไม่ผ่าน จะไม่ปิดฟอร์มและไม่ส่งข้อมูลกลับ
+  Future<void> _saveActivity() async {
+    if (_isLoading) return;
+
     if (!_formKey.currentState!.validate()) {
       return;
     }
 
-    final result = <String, String>{
-      'title': _titleController.text.trim(),
-      'date': DateTime.now().toString().substring(0, 10),
-      'detail': _noteController.text.trim().isEmpty
-          ? _selectedCategory!
-          : _noteController.text.trim(),
-      'category': _selectedCategory!,
-    };
+    setState(() {
+      _isLoading = true;
+      _resultMessage = 'กำลังรอผล...';
+    });
 
-    // ส่งข้อมูลกลับไปยังหน้ารายการ
-    Navigator.pop(context, result);
+    try {
+      // รอผลการจำลองบันทึกจาก Act 1
+      await fakeSubmit(fail: _simulateFailure);
+
+      final title = _titleController.text.trim();
+
+      final detail = _noteController.text.trim().isEmpty
+          ? _selectedCategory!
+          : _noteController.text.trim();
+
+      final date = _isEditing
+          ? widget.activity!.date
+          : DateTime.now().toString().substring(0, 10);
+
+      // เพิ่มหรือแก้ไขข้อมูลเมื่อบันทึกสำเร็จเท่านั้น
+      if (_isEditing) {
+        activityStore.update(
+          id: widget.activity!.id,
+          title: title,
+          date: date,
+          detail: detail,
+          category: _selectedCategory!,
+        );
+      } else {
+        activityStore.add(
+          title: title,
+          date: date,
+          detail: detail,
+          category: _selectedCategory!,
+        );
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        _resultMessage = 'บันทึกสำเร็จ';
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _resultMessage = 'บันทึกไม่สำเร็จ: $e';
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('เพิ่มกิจกรรม'),
+        title: Text(
+          _isEditing ? 'แก้ไขกิจกรรม' : 'เพิ่มกิจกรรม',
+        ),
       ),
       body: Form(
         key: _formKey,
@@ -62,9 +136,10 @@ class _ActivityFormPageState extends State<ActivityFormPage> {
           children: [
             TextFormField(
               controller: _titleController,
+              enabled: !_isLoading,
               decoration: const InputDecoration(
                 labelText: 'ชื่อกิจกรรม',
-                hintText: 'เช่น เดินเล่น',
+                hintText: 'เช่น อ่านหนังสือ',
                 border: OutlineInputBorder(),
               ),
               validator: (value) {
@@ -81,6 +156,7 @@ class _ActivityFormPageState extends State<ActivityFormPage> {
                 return null;
               },
             ),
+
             const SizedBox(height: 16),
 
             DropdownButtonFormField<String>(
@@ -95,11 +171,13 @@ class _ActivityFormPageState extends State<ActivityFormPage> {
                   child: Text(category),
                 );
               }).toList(),
-              onChanged: (value) {
-                setState(() {
-                  _selectedCategory = value;
-                });
-              },
+              onChanged: _isLoading
+                  ? null
+                  : (value) {
+                      setState(() {
+                        _selectedCategory = value;
+                      });
+                    },
               validator: (value) {
                 if (value == null || value.isEmpty) {
                   return 'กรุณาเลือกหมวดหมู่';
@@ -108,16 +186,16 @@ class _ActivityFormPageState extends State<ActivityFormPage> {
                 return null;
               },
             ),
+
             const SizedBox(height: 16),
 
             TextFormField(
               controller: _noteController,
+              enabled: !_isLoading,
               maxLines: 4,
               decoration: const InputDecoration(
                 labelText: 'หมายเหตุ (ไม่บังคับ)',
-                hintText: 'กรอกรายละเอียดเพิ่มเติม',
                 border: OutlineInputBorder(),
-                alignLabelWithHint: true,
               ),
               validator: (value) {
                 if ((value ?? '').length > 240) {
@@ -127,11 +205,58 @@ class _ActivityFormPageState extends State<ActivityFormPage> {
                 return null;
               },
             ),
+
+            const SizedBox(height: 16),
+
+            SwitchListTile(
+              title: const Text('จำลองกรณีบันทึกผิดพลาด'),
+              subtitle: const Text(
+                'เปิดเพื่อทดสอบ fail: true',
+              ),
+              value: _simulateFailure,
+              onChanged: _isLoading
+                  ? null
+                  : (value) {
+                      setState(() {
+                        _simulateFailure = value;
+                        _resultMessage = '';
+                      });
+                    },
+            ),
+
+            const SizedBox(height: 16),
+
+            // แสดงสถานะขณะรอ
+            if (_isLoading)
+              const Column(
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: 12),
+                  Text('กำลังรอผล...'),
+                ],
+              ),
+
+            // แสดงผลสำเร็จหรือผิดพลาด
+            if (!_isLoading && _resultMessage.isNotEmpty)
+              Text(
+                _resultMessage,
+                style: TextStyle(
+                  fontSize: 16,
+                  color: _resultMessage == 'บันทึกสำเร็จ'
+                      ? Colors.green
+                      : Colors.red,
+                ),
+              ),
+
             const SizedBox(height: 24),
 
             ElevatedButton(
-              onPressed: _saveDraft,
-              child: const Text('บันทึกฉบับร่าง'),
+              onPressed: _isLoading ? null : _saveActivity,
+              child: Text(
+                _isLoading
+                    ? 'กำลังบันทึก...'
+                    : 'บันทึก',
+              ),
             ),
           ],
         ),

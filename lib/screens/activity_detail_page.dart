@@ -1,3 +1,4 @@
+// TODO Implement this library.
 import 'package:flutter/material.dart';
 
 class ActivityDetailPage extends StatelessWidget {
@@ -15,9 +16,22 @@ class ActivityDetailPage extends StatelessWidget {
         title: Text(activity['title']!),
       ),
       body: Center(
-        child: Text(
-          activity['detail']!,
-          textAlign: TextAlign.center,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const SizedBox(height: 16),
+
+            Text(activity['detail']!),
+
+            const SizedBox(height: 30),
+
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(context);
+              },
+              child: const Text('ย้อนกลับ'),
+            ),
+          ],
         ),
       ),
     );
