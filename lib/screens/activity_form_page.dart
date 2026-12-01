@@ -208,23 +208,6 @@ class _ActivityFormPageState extends State<ActivityFormPage> {
 
             const SizedBox(height: 16),
 
-            SwitchListTile(
-              title: const Text('จำลองกรณีบันทึกผิดพลาด'),
-              subtitle: const Text(
-                'เปิดเพื่อทดสอบ fail: true',
-              ),
-              value: _simulateFailure,
-              onChanged: _isLoading
-                  ? null
-                  : (value) {
-                      setState(() {
-                        _simulateFailure = value;
-                        _resultMessage = '';
-                      });
-                    },
-            ),
-
-            const SizedBox(height: 16),
 
             // แสดงสถานะขณะรอ
             if (_isLoading)

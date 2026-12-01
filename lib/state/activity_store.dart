@@ -82,10 +82,10 @@ class ActivityStore extends ChangeNotifier {
   }
 }
 
-// ใช้ Store ตัวเดียวร่วมกันทั้งแอป
+
 final ActivityStore activityStore = ActivityStore();
 
-// ฟังก์ชันจำลองการบันทึกข้อมูลจาก Act 1
+
 Future<void> fakeSubmit({required bool fail}) async {
   await Future.delayed(const Duration(seconds: 1));
 
