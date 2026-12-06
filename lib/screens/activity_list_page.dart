@@ -1,6 +1,6 @@
 
 import 'package:flutter/material.dart';
-
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../state/activity_store.dart';
 import 'activity_detail_page.dart';
 import 'activity_form_page.dart';
@@ -54,6 +54,15 @@ class ActivityListPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('กิจกรรม'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.logout),
+            tooltip: 'ออกจากระบบ',
+            onPressed: () async {
+              await Supabase.instance.client.auth.signOut();
+            },
+          ),
+        ],
       ),
 
       body: ListenableBuilder(
