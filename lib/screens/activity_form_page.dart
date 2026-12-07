@@ -25,7 +25,7 @@ class _ActivityFormPageState extends State<ActivityFormPage> {
   String? _selectedCategory;
 
   bool _isLoading = false;
-  bool _simulateFailure = false;
+  final bool _simulateFailure = false;
 
   String _resultMessage = '';
 
