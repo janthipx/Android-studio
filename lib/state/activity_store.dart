@@ -1,95 +1,57 @@
-
 import 'package:flutter/foundation.dart';
 
-// รูปแบบข้อมูลกิจกรรม
 class Activity {
   final String id;
   final String title;
   final String date;
   final String detail;
-  final String category;
 
   const Activity({
     required this.id,
     required this.title,
     required this.date,
     required this.detail,
-    required this.category,
   });
 }
 
-// Store กลางสำหรับจัดการข้อมูลกิจกรรม
 class ActivityStore extends ChangeNotifier {
   final List<Activity> _activities = [];
 
-  int _nextId = 1;
+  List<Activity> get activities => List.unmodifiable(_activities);
 
-  // อ่านข้อมูลได้ แต่แก้ไข List โดยตรงไม่ได้
-  List<Activity> get activities =>
-      List.unmodifiable(_activities);
-
-  // เพิ่มกิจกรรม
-  void add({
-    required String title,
-    required String date,
-    required String detail,
-    required String category,
-  }) {
-    final activity = Activity(
-      id: (_nextId++).toString(),
-      title: title,
-      date: date,
-      detail: detail,
-      category: category,
-    );
-
-    _activities.insert(0, activity);
+  void add(Activity activity) {
+    _activities.add(activity);
     notifyListeners();
   }
 
-  // แก้ไขกิจกรรมโดยใช้ id
-  void update({
-    required String id,
-    required String title,
-    required String date,
-    required String detail,
-    required String category,
-  }) {
-    final index = _activities.indexWhere(
-      (activity) => activity.id == id,
-    );
+  void updateById(String id, String newTitle) {
+    final index = _activities.indexWhere((activity) => activity.id == id);
 
     if (index == -1) return;
 
+    final oldActivity = _activities[index];
+
     _activities[index] = Activity(
-      id: id,
-      title: title,
-      date: date,
-      detail: detail,
-      category: category,
+      id: oldActivity.id,
+      title: newTitle,
+      date: oldActivity.date,
+      detail: oldActivity.detail,
     );
 
     notifyListeners();
   }
 
-  // ลบกิจกรรมโดยใช้ id
   void removeById(String id) {
-    _activities.removeWhere(
-      (activity) => activity.id == id,
-    );
+    _activities.removeWhere((activity) => activity.id == id);
 
     notifyListeners();
   }
 }
-
-
-final ActivityStore activityStore = ActivityStore();
-
 
 Future<void> fakeSubmit({required bool fail}) async {
   await Future.delayed(const Duration(seconds: 1));
 
   if (fail) {
-    throw Exception('เกิดข้อผิดพลาดในการบันทึก');
+    throw Exception('เกิดข้อผิดพลาดในการส่งข้อมูล');
   }
 }

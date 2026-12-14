@@ -6,13 +6,10 @@ class ProfileRepository {
 
   final SupabaseClient client;
 
-  // อ่านข้อมูลโปรไฟล์ของผู้ใช้ที่เข้าสู่ระบบ
   Future<Map<String, dynamic>?> readProfile() async {
     final uid = client.auth.currentUser?.id;
 
-    if (uid == null) {
-      throw StateError('กรุณาเข้าสู่ระบบก่อน');
-    }
+    if (uid == null) return null;
 
     return await client
         .from('profiles')
@@ -21,7 +18,6 @@ class ProfileRepository {
         .maybeSingle();
   }
 
-  // บันทึกหรือแก้ไขข้อมูลโปรไฟล์
   Future<void> saveProfile({
     required String name,
     required String? city,
@@ -34,8 +30,8 @@ class ProfileRepository {
 
     await client.from('profiles').upsert({
       'user_id': uid,
-      'display_name': name.trim(),
-      'preferred_city': city?.trim(),
-    }, onConflict: 'user_id');
+      'display_name': name,
+      'preferred_city': city,
+    });
   }
 }
